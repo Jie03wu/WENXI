@@ -1,12 +1,11 @@
-.PHONY: help install dev run test integration-tests lint format
+.PHONY: help install dev app test lint format
 
 help:
 	@echo 'Targets:'
 	@echo '  install             Sync runtime dependencies with uv'
 	@echo '  dev                 Sync project + dev dependencies with uv'
-	@echo '  run                 Start the local LangGraph dev server'
+	@echo '  app                 Start the browser demo'
 	@echo '  test                Run unit tests'
-	@echo '  integration-tests   Run integration tests'
 	@echo '  lint                Run Ruff checks'
 	@echo '  format              Format with Ruff'
 
@@ -16,14 +15,11 @@ install:
 dev:
 	uv sync
 
-run:
-	uv run langgraph dev
+app:
+	uv run streamlit run app.py
 
 test:
 	uv run python -m pytest tests/unit_tests -q
-
-integration-tests:
-	uv run python -m pytest tests/integration_tests -q
 
 lint:
 	uv run python -m ruff check src tests

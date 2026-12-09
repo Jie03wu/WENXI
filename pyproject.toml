@@ -1,14 +1,15 @@
 [project]
-name = "simple-agent-template"
+name = "modeling-agent"
 version = "0.1.0"
-description = "Minimal LangChain agent template for LangSmith/LangGraph deployment"
+description = "WENXI single-table analysis and modeling demo"
 readme = "README.md"
-requires-python = ">=3.13"
+requires-python = ">=3.13,<3.14"
 dependencies = [
-    "langchain>=1.3.10",
-    "langchain-anthropic>=1.4.6",
-    "langgraph>=1.0.0",
     "python-dotenv>=1.0.1",
+    "pandas>=2.2",
+    "scikit-learn>=1.5",
+    "streamlit>=1.67,<2",
+    "openpyxl>=3.1,<4",
 ]
 
 [build-system]
@@ -17,12 +18,10 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
-    "anyio>=4.7.0",
-    "langgraph-cli[inmem]>=0.4.10",
     "pytest>=9.0.3",
     "ruff>=0.8.0",
 ]
 
 [tool.uv.build-backend]
 module-name = "simple_agent"
-source-include = ["langgraph.json", ".env.example", "Makefile", "tests/**"]
+source-include = ["app.py", ".streamlit/**", ".env.example", "Makefile", "tests/**", "assets/**", "PRD.md", "src/simple_agent/skills/**/*.md"]

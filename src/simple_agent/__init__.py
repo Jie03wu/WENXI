@@ -1,1 +1,1 @@
-"""Simple agent template package."""
+"""WENXI table analysis and modeling package."""

@@ -1,60 +1,57 @@
-# Simple Agent Template
+# WENXI 问析
 
-Minimal deployment template for a LangChain agent built with `create_agent(...)`.
+问析把多种机器学习方法集成在一个平台里。上传一张表并说明想知道什么后，问析会检查数据是否适合、自动比较合适的方法，再告诉你主要结论、结果限制和需要留意的数据问题。第一步也支持单列和纯文本探索。
 
-## What this template gives you
+## 运行浏览器 Demo
 
-- A deployable LangGraph entrypoint at `src/simple_agent/graph.py`.
-- Two small tools (`utc_now`, `calculator`) for predictable local behavior.
-- `langgraph.json` configured for LangSmith/LangGraph deployment.
-- A `uv`-managed local workflow with a small `Makefile` wrapper and starter tests.
-
-## Quickstart
-
-1. Sync the project with `uv`:
+需要 Python 3.13 和 `uv`：
 
 ```bash
 uv sync --dev
+uv run streamlit run app.py
 ```
 
-2. Configure environment:
+如果已有项目 `.venv` 但终端暂时找不到 `uv`，也可直接执行 `.venv/bin/python -m streamlit run app.py`。打开终端显示的本地地址。首页介绍产品，点击“立即开始使用”进入工作区：准备数据 → 说明问题 → 自动分析 → 看结论 → 详情与导出。内部仍保留五个可返回步骤，但页面重点先展示用户能得到的结论。
+
+上传一份 `.csv` 或 `.xlsx` 文件（不超过 20 MB）。单工作表 Excel 自动读取，多工作表先选择并预览，确认后使用。文件读取成功仍留在第一步；点击“下一步 · 选择任务”后第二步才解锁。查看统计和预览不是必经操作。返回第一步只查看不会丢失确认；接受不同数据版本后重新确认，旧配置与实验失效。调整读取方式或更换文件时，要先应用或取消，才能继续。
+
+工作区保留一份当前表格，通过“更换表格”并确认来替换它。第二步可以直接选择任务，也可以输入一句自然语言目标，让 AI 根据表结构建议任务和字段。系统生成字段、处理和比较方案；预测结果有歧义，或表中可能存在重复对象、时间顺序时，页面会请用户确认。点击“开始分析”后，结果页先展示任务适配依据、主要结论、风险提示和 AI 解读，模型比较、处理细节和逐行结果按需查看。
+
+第五步下载结果后，可点击“完成分析并返回首页”。这会清除当前浏览器会话中的表格、配置、实验和 AI 解读，首页恢复“立即开始使用”，再次进入时重新上传。普通“返回首页”会保留当前分析，方便继续。
+
+第一步有三个视角：**数据概况与质量、描述性统计与分析、数据预览**。正常文件自动进入；“调整读取方式”可选择 CSV 编码、分隔符、表头位置、无表头及指定字段按文本读取，Excel 可在候选预览中选择工作表。正常切换图表不重新读取数据。
+
+原文件字节、读取后表格、整理后表格分别保留在当前会话。默认只处理空单元格与纯空白文本，忽略全空行列；`NA/NULL/NaN` 默认保留文本，前导零保留。用户明确确认缺失标记后才重读。重复或空表头需确认名称映射；字段数不齐或引号不完整会报告源行及附近内容，不跳过坏记录、不把多余字段当索引。Excel 读取单元格值，不模拟格式；公式需先复制并粘贴为值。
+
+质量页先展示数据行数、数据列数、缺失内容和重复记录；需要关注的提示可以查看具体证据，其他观察、完整字段信息和读取规则默认收起。不自动删除重复记录或极端值。统计页保留缺失分布、数值分布、取值频数、变量关系和明细；无适用字段时说明原因。数据预览可切换“当前分析数据”和“文件读取内容”，展示前 20 行，可选择显示源文件位置。CSV 追溯到物理起止行，Excel 追溯到工作表行号，整理记录保留被忽略的空白位置。
+
+候选文件、工作表和读取设置只在确认应用后生效；失败、取消或等价设置保留原实验。不同数据版本接受后，旧配置、结果和解读失效。单列与纯文本可探索，只有表头或无有效记录时保留查看能力但不能进入第二步。第二步可选择自动填补或跳过含空值的输入列。预测任务的转换参数只在训练部分拟合，并在每轮交叉验证中重新学习。上传的表格保留原样。
+
+Demo 限制为 20 MB、10,000 行和 200 列。回归与二分类用训练部分比较候选，再在保留的测试集评估。相似分组用 K-means 和层次聚类比较可行的 2 至 4 组，超过 2,000 行时用 K-means。时序接受每期一条、间隔规则的历史表，例如每月销量。选择时间列、数值列和未来 1 至 30 期。在较早的历史上选模，用末段历史测试，再用全部历史生成未来预测。四项任务均提供结果 CSV 和实验摘要 JSON。
+
+第二步可选「AI 建议」。复制 `.env.example` 为 `.env`，填入 `SILICONFLOW_API_KEY` 即可启用，默认使用硅基流动的 `deepseek-ai/DeepSeek-V4-Flash`。可通过 `SILICONFLOW_MODEL` 更换模型，通过 `SILICONFLOW_BASE_URL` 更换 API 地址；美国线路遇到连接问题时可尝试 `https://api-st.siliconflow.cn/v1`。点击获取建议才发送用户填写的目标、必要的补充说明和表结构统计。服务端加载 [建模建议 Skill](src/simple_agent/skills/task_advisor/SKILL.md)，检查 AI 给出的任务、字段和时序期数。建议填入可修改的配置，用户点击「开始分析」才运行。无 Key 时，手动配置和真实计算照常可用。
+
+第五步的 AI 完整分析与第二步建议共用 `SILICONFLOW_API_KEY` 和所选模型。运行时加载 [结果解读 Skill](src/simple_agent/skills/result_interpreter/SKILL.md)，同时读取任务适配依据、数据质量提示、候选方法比较和最终评估结果，只发送程序生成的结构化摘要，不发送原始记录；回归、二分类、相似分组和时间序列均可使用。没有 Key 时仍显示程序计算的结论并允许导出。调用失败时页面会区分配置、权限、额度、接口参数和网络问题。
+
+## 代码与测试
+
+浏览器页面和计算层分开：
 
 ```bash
-cp .env.example .env
+uv run python -m pytest tests/unit_tests -q
 ```
 
-3. Run locally:
+`src/simple_agent/data_import.py` 负责严格读取、空白整理、数据版本和源位置；`import_ui.py` 负责候选预览、确认与状态交接；`tabular.py` 负责质量检查、划分和训练；`app.py` 启动 `src/simple_agent/web_app.py` 浏览器界面；`assets/wenxi.css` 和 `.streamlit/config.toml` 定义视觉风格；`src/simple_agent/ai_analysis.py` 负责结果解读。之前独立于网页的 LangGraph／CLI 教学示例已清理；流程讨论稿已合并至 PRD，产品规则以 PRD 为准。未来 Agent 将直接复用这些产品工具。
 
-```bash
-uv run langgraph dev
-```
+## 当前边界
 
-Optional `make` wrappers:
+- 当前提供数值回归、二分类、数值列相似分组和单指标时序预测。时序要求历史日期唯一、间隔一致，数值无缺失。支持的预测长度取决于可用于训练、回测和测试的历史长度。
+- 一次实验保存在浏览器会话内；刷新页面后需重新运行。导出的 JSON 和 CSV 可用于记录结果。
+- 目前支持独立、分组或时间三种划分方式；同时存在分组与时间约束的实验需要进一步设计。
+- 自动导入修改范围仅限已说明的空白及读取规则。第二步支持调整输入、缺失处理与预测验证方式。
+- 第二步 AI 建议由 Skill 限定在现有建模任务和配置内。运行、评估和结果导出由程序执行。
+- 模型排名只适用于本次候选范围、数据与评估规则。重复使用留出集来挑选配置会使最终成绩失去独立性。
 
-```bash
-make dev
-make run
-```
+验收文件位于 `tests/fixtures/`，包含 CSV 源位置／编码／分隔符样例、Excel 多工作表及从 scikit-learn 内置糖尿病观测数据取出的前 60 条记录。测试覆盖真实训练及预测位置回查，不依赖 AI API。
 
-## Tests and lint
-
-```bash
-make test
-make integration-tests
-make lint
-make format
-```
-
-Integration tests are skipped unless `ANTHROPIC_API_KEY` is set.
-
-## Deploy to LangSmith
-
-1. Push this template to a Git repository.
-2. In LangSmith, create a new Deployment from that repo.
-3. Set required environment variables (`ANTHROPIC_API_KEY`, optionally `LANGSMITH_API_KEY`).
-4. Deploy using `langgraph.json` defaults.
-
-## Reference docs
-
-- LangChain quickstart: https://docs.langchain.com/oss/python/langchain/quickstart
-- LangChain deployment: https://docs.langchain.com/oss/python/langchain/deploy
+产品边界与下一步见 [PRD.md](PRD.md)。
