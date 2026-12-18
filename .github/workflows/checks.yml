@@ -24,5 +24,5 @@ jobs:
         with:
           python-version: "3.13"
       - run: uv sync --locked --dev
-      - run: uv run --locked ruff check app.py src tests
+      - run: uv run --locked ruff check app.py demo.py src tests
       - run: uv run --locked python -m pytest tests/unit_tests -q

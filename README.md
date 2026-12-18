@@ -8,7 +8,7 @@
 
 ## 快速启动
 
-需要 Git 和 [uv](https://docs.astral.sh/uv/)。克隆私有仓库需要访问权限。已经有本地代码时，直接在包含 `app.py` 的项目目录中执行最后两行。
+需要 Git 和 [uv](https://docs.astral.sh/uv/)。已经有本地代码时，直接在包含 `app.py` 的项目目录中执行最后两行。
 
 ```bash
 git clone https://github.com/Jie03wu/WENXI.git
@@ -20,6 +20,12 @@ uv run --locked streamlit run app.py
 打开终端显示的本地地址，通常是 [localhost:8501](http://localhost:8501)。已有完整虚拟环境的 macOS 或 Linux 用户也可运行 `.venv/bin/python -m streamlit run app.py`。
 
 **首次体验无需 API Key。** 数据检查、模型训练、评估、程序生成的结论和结果导出都可以独立运行。
+
+### 公开体验版
+
+使用 `uv run --locked streamlit run demo.py` 启动体验版。点击「立即开始使用」，选择任一示例即可载入数据并预选任务。你也可以上传脱敏表格。文件会发送到运行应用的服务器处理，请勿上传个人隐私或商业机密。
+
+体验版跳过项目的 `.env` 配置，关闭 AI 建议和外部模型解读。部署时选择 `main` 分支、`demo.py` 入口及 Python 3.13，无需配置密钥。需要 AI 功能时请在本地使用 `app.py`。
 
 ## 用月销量样例完成第一次分析
 
@@ -78,7 +84,7 @@ uv run --locked streamlit run app.py
 ## 开发与测试
 
 ```bash
-uv run --locked ruff check app.py src tests
+uv run --locked ruff check app.py demo.py src tests
 uv run --locked python -m pytest tests/unit_tests -q
 ```
 

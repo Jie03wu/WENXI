@@ -33,11 +33,13 @@ from simple_agent.tabular import (
 )
 
 from simple_agent.import_ui import (
+    accept_import,
     read_context as _read_context,
     source_preview,
     upload_control as _upload_control,
 )
 from simple_agent.model_api import model_name
+from simple_agent.data_import import ReadSettings, build_import
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 STEP_LABELS = (
@@ -198,7 +200,7 @@ def _stepper(view: str) -> None:
                 st.caption(status)
 
 
-def _home() -> None:
+def _home(*, public_demo: bool = False) -> None:
     left, right = st.columns([1.1, 0.9], gap="large", vertical_alignment="center")
     with left:
         st.html(
@@ -224,7 +226,11 @@ def _home() -> None:
             } and not st.session_state.get("experiment"):
                 destination = "data"
             _go(destination)
-        st.caption("可以先看看数据，暂时不需要选择目标列或算法。")
+        st.caption(
+            "在线体验提供月销量、房价、客户流失和零售客群四份示例，无需准备文件。"
+            if public_demo
+            else "可以先看看数据，暂时不需要选择目标列或算法。"
+        )
     with right:
         st.html(
             '<div class="wx-visual" aria-label="从表格到结论的流程示意">'
@@ -995,13 +1001,35 @@ def _data_preview(context: dict) -> None:
     )
 
 
-def _data_page() -> None:
+def _demo_examples() -> None:
+    st.subheader("先用一份示例试试")
+    st.caption("点击载入示例，下一步会预选对应任务。你可以调整设置后再开始分析。")
+    examples = (
+        ("forecasting", "预测月销量", "时序_月销量.xlsx"),
+        ("regression", "估算房价", "回归_房价.xlsx"),
+        ("classification", "判断客户流失", "二分类_客户流失.xlsx"),
+        ("clustering", "划分零售客群", "聚类_零售客群.xlsx"),
+    )
+    for col, (task, label, filename) in zip(st.columns(4), examples, strict=True):
+        if col.button(label, key=f"demo-{task}", width="stretch"):
+            path = PROJECT_ROOT / "tests" / "fixtures" / filename
+            sample = build_import(path.read_bytes(), filename, ReadSettings())
+            accept_import(sample)
+            st.session_state["config_draft"] = {"file_id": sample["file_id"], "task": task}
+            st.rerun()
+
+
+def _data_page(*, public_demo: bool = False) -> None:
     _stepper("data")
     st.html(
         '<div class="wx-data-heading"><div class="wx-data-kicker">第一步 · 导入与查看</div>'
         '<div class="wx-data-title">先看懂这张表<span>。</span></div>'
         '<div class="wx-data-subtitle">上传后自动读取。你可以查看基本情况、统计图表和具体记录，暂时不需要选择任务或算法。</div></div>'
     )
+    if public_demo:
+        if not st.session_state.get("active_upload"):
+            _demo_examples()
+        st.caption("在线体验版在服务器上处理上传的表格。请仅使用示例或脱敏数据，勿上传个人隐私及商业机密。")
     if not _upload_control():
         return
     context = _read_context()
@@ -1263,7 +1291,7 @@ def _forecast_inputs(df: pd.DataFrame, file_id: str, saved: dict) -> tuple[dict,
     return {"target": target, "split_column": time_column, "horizon": horizon}, plan
 
 
-def _config_page(context: dict) -> None:
+def _config_page(context: dict, *, public_demo: bool = False) -> None:
     _stepper("config")
     df, file_id = context["df"], context["file_id"]
     _page_heading(
@@ -1272,7 +1300,7 @@ def _config_page(context: dict) -> None:
         "先选你想得到的结果类型；问析自动准备数据并比较内置方法。",
     )
     st.caption(f"{context['name']} · {len(df):,} 行")
-    advice = _advisor_panel(df, file_id)
+    advice = None if public_demo else _advisor_panel(df, file_id)
     draft = st.session_state.get("config_draft", {})
     if draft.get("file_id") != file_id:
         draft = {}
@@ -1655,7 +1683,32 @@ def _regression_diagnostics(predictions: pd.DataFrame) -> None:
         st.dataframe(predictions, hide_index=True, width="stretch")
 
 
-def _analysis_page(result: dict) -> None:
+def _ai_result_panel(summary: dict) -> None:
+    st.divider()
+    st.subheader("AI 帮你读懂结果")
+    st.caption(
+        "AI 会同时参考任务适配依据、数据质量提示、模型比较和测试结果；"
+        "只读取结构化摘要，不读取原始表格，也不会改变计算结果。"
+    )
+    if not advisor_enabled():
+        st.info("配置 SILICONFLOW_API_KEY 后可生成完整 AI 分析；程序结论和结果导出仍可用。")
+    else:
+        st.caption(f"已读取 SiliconFlow AI 配置 · {model_name()}；点击按钮后才会发送本次结构化摘要。")
+    if st.button(
+        "生成完整 AI 分析",
+        type="primary",
+        disabled=not advisor_enabled(),
+    ):
+        try:
+            with st.spinner("正在整理任务依据、结果和注意事项……"):
+                st.session_state["analysis"] = explain_run(summary)
+        except RuntimeError as exc:
+            st.error(f"AI 调用暂不可用：{exc}")
+    if st.session_state.get("analysis"):
+        st.markdown(st.session_state["analysis"])
+
+
+def _analysis_page(result: dict, *, public_demo: bool = False) -> None:
     _stepper("analysis")
     _page_heading(
         "第五步 · 结论与详情",
@@ -1689,28 +1742,8 @@ def _analysis_page(result: dict) -> None:
     else:
         st.write("本次运行没有记录额外的风险提示。仍建议结合业务背景核对结果。")
 
-    st.divider()
-    st.subheader("AI 帮你读懂结果")
-    st.caption(
-        "AI 会同时参考任务适配依据、数据质量提示、模型比较和测试结果；"
-        "只读取结构化摘要，不读取原始表格，也不会改变计算结果。"
-    )
-    if not advisor_enabled():
-        st.info("配置 SILICONFLOW_API_KEY 后可生成完整 AI 分析；程序结论和结果导出仍可用。")
-    else:
-        st.caption(f"已读取 SiliconFlow AI 配置 · {model_name()}；点击按钮后才会发送本次结构化摘要。")
-    if st.button(
-        "生成完整 AI 分析",
-        type="primary",
-        disabled=not advisor_enabled(),
-    ):
-        try:
-            with st.spinner("正在整理任务依据、结果和注意事项……"):
-                st.session_state["analysis"] = explain_run(summary)
-        except RuntimeError as exc:
-            st.error(f"AI 调用暂不可用：{exc}")
-    if st.session_state.get("analysis"):
-        st.markdown(st.session_state["analysis"])
+    if not public_demo:
+        _ai_result_panel(summary)
 
     with st.expander("查看本次分析的依据和处理"):
         if fit:
@@ -1802,8 +1835,9 @@ def _analysis_page(result: dict) -> None:
             _finish_analysis()
 
 
-def main() -> None:
-    load_dotenv(PROJECT_ROOT / ".env")
+def main(*, public_demo: bool = False) -> None:
+    if not public_demo:
+        load_dotenv(PROJECT_ROOT / ".env")
     st.set_page_config(page_title="WENXI 问析 · 数据分析", layout="wide")
     st.html(f"<style>{(PROJECT_ROOT / 'assets' / 'wenxi.css').read_text()}</style>")
     view = st.session_state.get("view", "home")
@@ -1813,13 +1847,13 @@ def main() -> None:
         _go("data")
     _brand(view)
     if view == "home":
-        _home()
+        _home(public_demo=public_demo)
     elif view == "data":
-        _data_page()
+        _data_page(public_demo=public_demo)
     elif view == "config":
         context = _other_page_context()
         if context is not None:
-            _config_page(context)
+            _config_page(context, public_demo=public_demo)
     else:
         context = _other_page_context()
         if context is None:
@@ -1832,4 +1866,4 @@ def main() -> None:
         elif view == "diagnose":
             _diagnose_page(result)
         else:
-            _analysis_page(result)
+            _analysis_page(result, public_demo=public_demo)
