@@ -4,7 +4,9 @@
 
 问析是一款面向非编程用户的表格分析工具。用浏览器打开 CSV 或 Excel，就能检查数据质量、比较机器学习方法、查看误差并导出结果。你也可以只看统计图表，或用一句话让 AI 帮你选择任务。
 
-**v0.1** · Python 3.13 · Streamlit · scikit-learn · [示例数据](tests/fixtures/) · [产品设计](PRD.md)
+**[在线体验 WENXI](https://wenxi-demo.streamlit.app/)** · [v0.1 源码](https://github.com/Jie03wu/WENXI/tree/v0.1) · [示例数据](tests/fixtures/) · [产品设计](PRD.md)
+
+第一次使用可以直接点击「立即开始使用」并选择「预测月销量」。体验版会载入 36 个月的示例记录，预选未来 3 个月的预测任务，无需上传个人文件或配置密钥。
 
 ## 快速启动
 
