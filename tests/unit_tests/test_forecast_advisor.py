@@ -53,8 +53,8 @@ def test_advisor_loads_skill_and_validates_forecast_with_aggregates_only(
     monkeypatch.setenv("SILICONFLOW_API_KEY", "test-key")
     df = _monthly_table().assign(备注="唯一机密样例")
 
-    def complete(messages, key):
-        assert key == "test-key"
+    def complete(messages, *, max_tokens, json_mode):
+        assert json_mode is True and max_tokens > 0
         assert "wenxi-task-advisor" in messages[0]["content"]
         assert "唯一机密样例" not in messages[1]["content"]
         assert "2024-01" not in messages[1]["content"]
@@ -70,7 +70,7 @@ def test_advisor_loads_skill_and_validates_forecast_with_aggregates_only(
             }
         )
 
-    monkeypatch.setattr(task_advisor, "_complete", complete)
+    monkeypatch.setattr(task_advisor, "chat_completion", complete)
     assert task_advisor.request_advice(df, "预测未来三个月销量").horizon == 3
     advice = task_advisor.request_advice(df.drop(3), "预测未来三个月销量")
     assert advice.status == "unavailable"
@@ -83,7 +83,8 @@ def test_forecast_and_editable_advice_reach_real_results_in_streamlit(
     root = Path(__file__).resolve().parents[2]
     monkeypatch.setenv("SILICONFLOW_API_KEY", "test-key")
 
-    def complete(messages, key):
+    def complete(messages, *, max_tokens, json_mode):
+        assert json_mode is True and max_tokens > 0
         request = json.loads(messages[1]["content"])
         if request["goal"] == "预测以后销量" and not request["clarification"]:
             reply = {"status": "clarify", "message": "想预测未来几个月？"}
@@ -99,26 +100,32 @@ def test_forecast_and_editable_advice_reach_real_results_in_streamlit(
             }
         return json.dumps(reply)
 
-    monkeypatch.setattr(task_advisor, "_complete", complete)
+    monkeypatch.setattr(task_advisor, "chat_completion", complete)
     app = AppTest.from_file(str(root / "app.py"), default_timeout=60).run()
     next(b for b in app.button if "立即开始" in b.label).click().run()
     app.file_uploader[0].upload(
         "月份销量.csv", _monthly_table().to_csv(index=False).encode(), "text/csv"
     ).run()
     next(b for b in app.button if b.label.startswith("下一步")).click().run()
-    goal = next(t for t in app.text_area if t.label == "你想对这张表做什么？")
+
+    def request_advice() -> None:
+        next(
+            b for b in app.button if (b.key or "").startswith("advisor-request-")
+        ).click().run()
+
+    goal = next(t for t in app.text_area if (t.key or "").startswith("advisor-goal-"))
     goal.set_value("预测以后销量").run()
-    next(b for b in app.button if b.label == "获取建议").click().run()
+    request_advice()
     next(t for t in app.text_input if t.label == "补充说明").set_value("3 个月").run()
-    next(b for b in app.button if b.label == "更新建议").click().run()
+    request_advice()
     assert app.radio[0].value == "forecasting"
     assert app.number_input[0].value == 3
     assert app.session_state.get("experiment") is None
 
-    next(t for t in app.text_area if t.label == "你想对这张表做什么？").set_value(
-        "未来 2 个月销量"
-    ).run()
-    next(b for b in app.button if b.label == "获取建议").click().run()
+    next(
+        t for t in app.text_area if (t.key or "").startswith("advisor-goal-")
+    ).set_value("未来 2 个月销量").run()
+    request_advice()
     assert app.number_input[0].value == 2
     assert not app.exception
     next(b for b in app.button if b.label.startswith("开始分析")).click().run()

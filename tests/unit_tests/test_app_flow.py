@@ -200,7 +200,8 @@ def test_table_with_only_blank_values_cannot_open_empty_analysis_charts() -> Non
     assert any("没有足够的记录或字段" in item.value for item in app.info)
 
 
-def test_finish_analysis_returns_home_with_a_fresh_workflow() -> None:
+def test_finish_analysis_returns_home_with_a_fresh_workflow(monkeypatch) -> None:
+    monkeypatch.setenv("SILICONFLOW_API_KEY", "")
     project_root = Path(__file__).resolve().parents[2]
     app = start_workspace(
         AppTest.from_file(str(project_root / "app.py"), default_timeout=60).run()
@@ -217,10 +218,8 @@ def test_finish_analysis_returns_home_with_a_fresh_workflow() -> None:
             button for button in app.button if button.label.startswith("下一步")
         ).click().run()
     assert app.session_state["view"] == "analysis"
-    labels = [button.label for button in app.button]
-    assert labels.index("完成分析并返回首页  →") < labels.index(
-        "基于本次真实结果生成 AI 解读"
-    )
+    assert next(b for b in app.button if b.label == "生成完整 AI 分析").disabled
+    assert len(app.get("download_button")) == 2
 
     next(button for button in app.button if button.label == "返回首页").click().run()
     assert app.session_state["view"] == "home"
@@ -230,9 +229,7 @@ def test_finish_analysis_returns_home_with_a_fresh_workflow() -> None:
     ).click().run()
     assert app.session_state["view"] == "analysis"
 
-    next(
-        button for button in app.button if "完成分析并返回首页" in button.label
-    ).click().run()
+    next(b for b in app.button if b.key == "finish-analysis-bottom").click().run()
     assert not app.exception
     assert app.session_state["view"] == "home"
     for key in (

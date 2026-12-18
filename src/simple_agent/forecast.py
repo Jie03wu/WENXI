@@ -40,10 +40,10 @@ def prepare_series(
     series = pd.Series(
         values.to_numpy(dtype=float), index=pd.DatetimeIndex(dates).tz_convert(None)
     ).sort_index()
-    frequency = pd.infer_freq(series.index)
+    frequency = pd.DatetimeIndex(series.index, freq="infer").freqstr
     if frequency is None:
         raise ValueError("历史日期间隔不一致或有缺期。请核对时间列后重新上传。")
-    return series, pd.tseries.frequencies.to_offset(frequency).freqstr
+    return series, frequency
 
 
 def frequency_label(frequency: str) -> str:
